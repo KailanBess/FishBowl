@@ -318,6 +318,8 @@ namespace EmulatorHub
         public Dictionary<string, System.Text.Json.JsonElement> AdditionalFields { get; set; }
 #endif
         public bool ShowControls { get; set; }
+        // Null keeps the platform's automatic choice; old records remain compatible.
+        public bool? KeepAspectRatio { get; set; }
         public int Top { get; set; }
         public int Bottom { get; set; }
         public int Left { get; set; }

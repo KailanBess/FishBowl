@@ -363,6 +363,7 @@ namespace EmulatorHub
 			});
 			ModernUi.RebuildTabs(this);
             InstallModernWorkspaceLayout();
+            InitializeCornerLauncher(isolatedPreview);
 			FishBowlPalette.StyleWindow(this);
 			Polish.Accessibility(this);
 			CosmeticRuntime.Apply(this);
@@ -4818,6 +4819,7 @@ namespace EmulatorHub
             };
             AddSettingsCard(grid, "General", "Startup, backups and launch preferences", ShowSettings);
             AddSettingsCard(grid, "Appearance", "Themes, colors, window styling and layout", ShowAppearanceHub);
+            AddSettingsCard(grid, "Corner launcher", "App icon or custom animated character", ShowCornerLauncherSettings);
             AddSettingsCard(grid, "Accessibility", "Text size, contrast and motion", ShowLiveAppearanceCore);
             AddSettingsCard(grid, "Controllers", "Input, navigation and controller profiles", ShowControllerCenter);
             AddSettingsCard(grid, "Readiness", "Compatibility, missing paths and recovery", ShowReliabilityCenter);
