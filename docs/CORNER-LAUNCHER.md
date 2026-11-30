@@ -1,4 +1,4 @@
-# Corner launcher (Windows, unreleased)
+# Corner launcher (Windows 1.34.0)
 
 Open **Settings → Corner launcher** to enable a small desktop icon. It is off by default. The icon uses a 40-pixel logical size, scales with Windows display settings and sits above the taskbar. It restores the existing FishBowl window with one click, stays available while minimized and closes when FishBowl exits. It does not enable startup with Windows or require Aquarium. Right-click the icon for its settings.
 

@@ -27,21 +27,21 @@ using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Win32;
 
-[assembly: AssemblyFileVersion("1.33.0.0")]
+[assembly: AssemblyFileVersion("1.34.0.0")]
 [assembly: RuntimeCompatibility(WrapNonExceptionThrows = true)]
 [assembly: AssemblyTitle("FishBowl")]
 [assembly: CompilationRelaxations(8)]
 [assembly: AssemblyDescription("Emulators, games and saves, organized together")]
-[assembly: AssemblyVersion("1.33.0.0")]
+[assembly: AssemblyVersion("1.34.0.0")]
 namespace EmulatorHub
 {
 	public partial class MainForm : Form
 	{
 		private const string CommunityDiscordUrl = "https://discord.gg/nFHaGeM6AG";
 
-		private const string FishBowlVersion = "1.33.0";
+		private const string FishBowlVersion = "1.34.0";
 
-		private const string FishBowlTitleVersion = "1.33.0";
+		private const string FishBowlTitleVersion = "1.34.0";
 
 		private Icon ownedAppIcon;
 
@@ -413,11 +413,11 @@ namespace EmulatorHub
 						{
 							mainForm.OfferStartupRecovery();
 						}
-						if (!string.IsNullOrWhiteSpace(library.Theme.LastSeenBuild) && library.Theme.LastSeenBuild != "1.33.0" && !isolatedPreview)
+						if (!string.IsNullOrWhiteSpace(library.Theme.LastSeenBuild) && library.Theme.LastSeenBuild != "1.34.0" && !isolatedPreview)
 						{
 							ShowWhatsNew();
 						}
-						library.Theme.LastSeenBuild = "1.33.0";
+						library.Theme.LastSeenBuild = "1.34.0";
 						Store.Save(library);
 						if (!isolatedPreview && library.Theme.ShowStartupAssistant)
 						{
@@ -3386,7 +3386,7 @@ namespace EmulatorHub
 
 		private void ShowAbout()
 		{
-			using (AboutFishBowlDialog aboutFishBowlDialog = new AboutFishBowlDialog("1.33.0"))
+			using (AboutFishBowlDialog aboutFishBowlDialog = new AboutFishBowlDialog("1.34.0"))
 			{
 				aboutFishBowlDialog.ShowDialog(this);
 			}
@@ -3394,7 +3394,7 @@ namespace EmulatorHub
 
 		private void ShowWhatsNew()
 		{
-			using (WhatsNewDialog whatsNewDialog = new WhatsNewDialog("1.33.0"))
+			using (WhatsNewDialog whatsNewDialog = new WhatsNewDialog("1.34.0"))
 			{
 				whatsNewDialog.ShowDialog(this);
 			}
@@ -3402,7 +3402,7 @@ namespace EmulatorHub
 
 		private void ShowFeedback()
 		{
-			using (FeedbackDialog feedbackDialog = new FeedbackDialog(library, "1.33.0"))
+			using (FeedbackDialog feedbackDialog = new FeedbackDialog(library, "1.34.0"))
 			{
 				feedbackDialog.ShowDialog(this);
 			}
