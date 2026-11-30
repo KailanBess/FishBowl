@@ -6,6 +6,8 @@ Choose the app icon or import a local PNG/GIF character. FishBowl copies the sel
 
 **Get Dragon Quest Monsters slime GIF** downloads the selected animation only when clicked. Source: [SJBrigham on Tenor](https://tenor.com/view/slime-dragon-quest-dragon-warrior-monsters-gif-26545769). The image is not bundled with the program. Custom images and launcher preferences remain local, outside the game library schema. Unsupported or unreadable launcher preferences are preserved and editing is disabled. A failed download retains the current appearance.
 
+Apply and competing character choices wait until the download finishes. Closing the picker cancels the request without saving a new character; stalled transfers also stop after 30 seconds.
+
 ## Play fitting
 
 The Play header has a visible **Show/Hide emulator controls** action. It switches the existing native menu and toolbar view without launching another emulator. Custom edge crops are suspended while controls are visible. The header owns its wrapping and More menu; generic overflow handling must not hide its buttons.

@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -26,7 +27,10 @@ namespace AquariumDesktop
         private string warning;
         private Form bubble;
         private Image image;
+        private CharacterImage character;
         private bool disposed;
+        private Func<CancellationToken, Task<byte[]>> downloadCharacter = delegate(CancellationToken token)
+        { return Task.Run(delegate { return DownloadSlime(token); }, token); };
 
         internal CornerLauncher(Form owner, string profile, int slot, bool sprites, Action open)
         {
@@ -39,7 +43,7 @@ namespace AquariumDesktop
                 revision = File.Exists(path) ? File.ReadAllText(path) : null;
                 if (revision != null && revision.Length > 16384) throw new InvalidDataException("Settings are too large.");
                 options = revision == null ? new Dictionary<string, object>() : new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(revision);
-                if (options == null || options.ContainsKey("Version") && Convert.ToInt32(options["Version"]) != 1)
+                if (options == null || options.ContainsKey("Version") && (!(options["Version"] is int) || (int)options["Version"] != 1))
                     throw new InvalidDataException("Settings version is unsupported.");
                 foreach (var key in new[] { "Enabled", "Animate" })
                     if (options.ContainsKey(key) && !(options[key] is bool)) throw new InvalidDataException("Invalid launcher preference.");
@@ -80,6 +84,7 @@ namespace AquariumDesktop
 
         internal void Edit()
         {
+            using (var downloadLifetime = new CancellationTokenSource())
             using (var dialog = new Form { Text = appName + " · Corner launcher", Size = new Size(600, 430),
                 MinimumSize = new Size(500, 400), StartPosition = FormStartPosition.CenterParent, AutoScaleMode = AutoScaleMode.Dpi })
             {
@@ -93,6 +98,7 @@ namespace AquariumDesktop
                 panel.Controls.Add(animate);
                 var status = new Label { Text = warning ?? (string.IsNullOrEmpty(selected) ? "Appearance: app icon" : "Appearance: custom character"), AutoSize = true, MaximumSize = new Size(500, 0) };
                 panel.Controls.Add(status);
+                var apply = new Button { Text = "Apply", AutoSize = true, Enabled = warning == null };
                 if (sprites)
                 {
                     var appIcon = new Button { Text = "Use app icon", AutoSize = true };
@@ -110,22 +116,28 @@ namespace AquariumDesktop
                     var slime = new Button { Text = "Get Dragon Quest Monsters slime GIF", AutoSize = true };
                     slime.Click += async delegate
                     {
-                        slime.Enabled = false; custom.Enabled = false; status.Text = "Downloading the selected slime GIF from Tenor…";
+                        slime.Enabled = custom.Enabled = appIcon.Enabled = apply.Enabled = false;
+                        status.Text = "Downloading the selected slime GIF from Tenor…";
                         try
                         {
-                            var bytes = await Task.Run(new Func<byte[]>(DownloadSlime));
+                            byte[] bytes;
+                            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(downloadLifetime.Token))
+                            {
+                                timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                                bytes = await downloadCharacter(timeout.Token);
+                            }
                             if (dialog.IsDisposed || disposed) return;
                             selected = Import(bytes); status.Text = "Appearance: Dragon Quest Monsters slime · Tenor / SJBrigham";
                         }
+                        catch (OperationCanceledException) { if (!dialog.IsDisposed) status.Text = "Slime download canceled. The current appearance is unchanged."; }
                         catch (Exception ex) { if (!dialog.IsDisposed) status.Text = "Slime download failed; the current appearance is unchanged. " + ex.Message; }
-                        finally { if (!dialog.IsDisposed) { slime.Enabled = true; custom.Enabled = true; } }
+                        finally { if (!dialog.IsDisposed) { slime.Enabled = custom.Enabled = appIcon.Enabled = true; apply.Enabled = warning == null; } }
                     };
                     panel.Controls.Add(slime);
                     var source = new LinkLabel { Text = "View slime GIF source and creator", AutoSize = true };
                     source.LinkClicked += delegate { System.Diagnostics.Process.Start(SlimeSource); };
                     panel.Controls.Add(source);
                 }
-                var apply = new Button { Text = "Apply", AutoSize = true, Enabled = warning == null };
                 apply.Click += delegate
                 {
                     try { Save(enabled.Checked, animate.Checked, selected); dialog.Close(); }
@@ -133,38 +145,57 @@ namespace AquariumDesktop
                 };
                 panel.Controls.Add(apply);
                 dialog.AcceptButton = apply;
-                dialog.ShowDialog(owner);
+                try { dialog.ShowDialog(owner); }
+                finally { downloadLifetime.Cancel(); }
             }
         }
 
-        private static byte[] DownloadSlime()
+        private static byte[] DownloadSlime(CancellationToken token)
         {
             var request = (HttpWebRequest)WebRequest.Create(SlimeGif);
             request.AllowAutoRedirect = false; request.Timeout = 15000; request.ReadWriteTimeout = 15000;
-            using (var response = (HttpWebResponse)request.GetResponse())
-            using (var input = response.GetResponseStream())
-            using (var buffer = new MemoryStream())
+            try
             {
-                if (response.StatusCode != HttpStatusCode.OK) throw new IOException("The GIF source did not return an image.");
-                byte[] chunk = new byte[8192]; int count;
-                while ((count = input.Read(chunk, 0, chunk.Length)) != 0)
-                { if (buffer.Length + count > 4 * 1024 * 1024) throw new IOException("Character images must be 4 MB or smaller."); buffer.Write(chunk, 0, count); }
-                return buffer.ToArray();
+                using (token.Register(request.Abort))
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var input = response.GetResponseStream())
+                using (var buffer = new MemoryStream())
+                {
+                    if (response.StatusCode != HttpStatusCode.OK) throw new IOException("The GIF source did not return an image.");
+                    byte[] chunk = new byte[8192]; int count;
+                    while ((count = input.Read(chunk, 0, chunk.Length)) != 0)
+                    { if (buffer.Length + count > 4 * 1024 * 1024) throw new IOException("Character images must be 4 MB or smaller."); buffer.Write(chunk, 0, count); }
+                    return buffer.ToArray();
+                }
             }
+            catch (WebException) { token.ThrowIfCancellationRequested(); throw; }
         }
 
-        internal static Image Decode(byte[] bytes)
+        internal sealed class CharacterImage : IDisposable
+        {
+            internal readonly Image Image;
+            private readonly Stream source;
+            internal CharacterImage(Image image, Stream source) { Image = image; this.source = source; }
+            public void Dispose() { Image.Dispose(); source.Dispose(); }
+        }
+
+        internal static CharacterImage Decode(byte[] bytes)
         {
             if (bytes.Length > 4 * 1024 * 1024) throw new InvalidDataException("Character images must be 4 MB or smaller.");
-            using (var stream = new MemoryStream(bytes))
-            using (var decoded = Image.FromStream(stream, false, true))
+            var stream = new MemoryStream(bytes, false);
+            Image decoded = null;
+            try
             {
+                decoded = Image.FromStream(stream, false, true);
                 if (!decoded.RawFormat.Equals(ImageFormat.Png) && !decoded.RawFormat.Equals(ImageFormat.Gif)) throw new InvalidDataException("Choose a PNG or GIF.");
                 if (decoded.Width > 1024 || decoded.Height > 1024 || decoded.Width < 1 || decoded.Height < 1) throw new InvalidDataException("Images must fit within 1024 × 1024 pixels.");
                 int frames = decoded.GetFrameCount(new FrameDimension(decoded.FrameDimensionsList[0]));
                 if (frames > 300 || (long)decoded.Width * decoded.Height * frames > 32000000) throw new InvalidDataException("Animation is too large.");
-                return (Image)decoded.Clone();
+                // GDI+ reads later GIF frames lazily. Keep the encoded stream alive
+                // until the character is replaced or the launcher closes.
+                return new CharacterImage(decoded, stream);
             }
+            catch { if (decoded != null) decoded.Dispose(); stream.Dispose(); throw; }
         }
 
         private static byte[] ReadImage(string file)
@@ -190,8 +221,13 @@ namespace AquariumDesktop
             Hide();
             if (disposed || !Flag("Enabled", false)) return;
             if (sprites && !string.IsNullOrEmpty(Sprite))
-                try { image = Decode(ReadImage(Sprite)); if (!Flag("Animate", true)) { var still = new Bitmap(image); image.Dispose(); image = still; } }
-                catch { image = null; }
+                try
+                {
+                    character = Decode(ReadImage(Sprite));
+                    if (Flag("Animate", true)) image = character.Image;
+                    else { image = new Bitmap(character.Image); character.Dispose(); character = null; }
+                }
+                catch { if (character != null) character.Dispose(); character = null; image = null; }
             if (image == null) image = (owner.Icon ?? SystemIcons.Application).ToBitmap();
             bubble = new FloatingIcon { Text = "Open " + appName, AccessibleName = "Open " + appName,
                 AccessibleRole = AccessibleRole.PushButton, FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
@@ -223,7 +259,12 @@ namespace AquariumDesktop
         private void DisplayChanged(object sender, EventArgs e)
         { if (!disposed && owner.IsHandleCreated) try { owner.BeginInvoke((Action)Position); } catch (InvalidOperationException) { } }
         private void OwnerMoved(object sender, EventArgs e) { if (!disposed) Position(); }
-        private void Hide() { if (bubble != null) { bubble.Dispose(); bubble = null; } if (image != null) { image.Dispose(); image = null; } }
+        private void Hide()
+        {
+            if (bubble != null) { bubble.Dispose(); bubble = null; }
+            if (character != null) { character.Dispose(); character = null; image = null; }
+            if (image != null) { image.Dispose(); image = null; }
+        }
         public void Dispose() { if (disposed) return; disposed = true; owner.LocationChanged -= OwnerMoved; owner.Resize -= OwnerMoved; Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplayChanged; Hide(); }
     }
 }

@@ -2,7 +2,7 @@
 
 Current development state for both maintainers. Update this file with every change; older implementation notes are in [Development history](docs/DEVELOPMENT-HISTORY.md).
 
-_Last updated: 2026-11-26, session performance observations._
+_Last updated: 2026-11-30, corner-launcher preview follow-up._
 
 ## Current state
 
@@ -14,6 +14,8 @@ _Last updated: 2026-11-26, session performance observations._
 | Issues | [Issue #34](https://github.com/KailanBess/FishBowl/issues/34) tracks automatic browser fitting. Issues #23/#27/#31/#32 are implemented through merged PR #25. |
 
 ## Open pull requests
+
+- [PR #70](https://github.com/KailanBess/FishBowl/pull/70) adds the optional Windows corner launcher and DeSmuME/Play fitting fixes. Its initial Windows/Linux and overflow CI passed. Follow-up work prevents Apply or character changes during a slime download, cancels the request when the picker closes and strictly validates saved schema versions. Linux UI is unchanged.
 
 - Session performance PR #67 is merged and [1.33.0 is published](https://github.com/KailanBess/FishBowl/releases/tag/v1.33.0) for Windows and Linux. Exact source passed Windows regression, shared C# 5, Linux/core/schema and normal/compact layout CI. Physical-session acceptance remains open. The separate iOS proposal remains excluded.
 - #50 is the separate iOS proposal and is out of scope.
@@ -47,6 +49,7 @@ Source, scripts, tests, artwork and documentation belong in Git. Generated execu
 Merged/closed branches should be deleted after checking their pull request and ancestry. Preserve active `fishbowl-browser-auto-fit` work; merged parity branch refs have been removed on GitHub. The owner can enable **Settings → General → Pull Requests → Automatically delete head branches** to prevent future clutter.
 
 ## Log
+- **2026-11-30 (Windows preview follow-up):** prevent saving the previous character while the slime download is pending; disable competing character controls until completion. Closing the picker cancels the request, and a 30-second deadline bounds stalled transfers. Failed/canceled downloads keep the selected appearance unchanged. Keep each decoded character's stream alive until its image is replaced/disposed so GDI+ can decode later GIF frames. Add generated two-frame GIF coverage, deterministic dialog fixtures for pending/success/failure/cancel behavior, and refuse fractional/string/boolean schema versions without overwriting them. Existing PR #70 remains the review boundary; no production release is implied.
 - **2026-11-30 (Windows, unreleased):** add an opt-in corner launcher with app artwork, local character PNG/GIF imports and an explicitly selected Dragon Quest Monsters slime download. The app remains independent of Aquarium; separate versioned local preferences preserve unsupported records and unknown fields. Add a visible native-emulator-controls toggle, remove conflicting generic overflow from the wrapping workspace header, and fit DeSmuME to its initial client proportions with native menu space reserved. `PlayView.KeepAspectRatio` is an optional nullable shared field; Linux retains it but receives no new UI. Issue #69 tracks DeSmuME 0.9.13 fullscreen fitting. Launcher/fit fixtures, native ownership/exit checks and shared schema checks pass; full regressions, normal/compact overflow and GitHub Linux checks remain gates until observed. The optional no-game native DeSmuME check does not establish gameplay/input/audio compatibility. See [Corner launcher and Play fitting](docs/CORNER-LAUNCHER.md).
 - **2026-11-26 (1.33.0 publication):** PR #67 is merged; release workflow 45923159157 published Windows app/installer/source plus Linux tarball/AppImage from main b7e4059570ee90c938e49cfae62fc06aed83b067. Published build-info source and all checksum entries match release asset digests. These are unsigned development builds; signing credentials are not configured. CPU/working-set and Windows battery-estimate coverage retains its documented limits. Physical emulator/controller, handheld/battery accuracy, mixed-monitor and two-device streaming acceptance remain open.
 - **2026-11-26 (performance):** add read-only Windows Play → More → Performance and battery for verified session process identities. The CPU/working-set sampler is shared C# 5 logic compiled by both platforms; Linux receives its regression coverage but no new UI. CPU requires complete consecutive samples and is normalized to logical processors; working-set sums and Windows battery estimates retain their limits. Missing/reused processes remain unavailable. CPU also stays unknown across an incomplete prior sample or a changing process set. Sampling runs only while the modeless window is open. FPS/GPU/temperatures/power consumption are not claimed. Shared data schema is unchanged. Native launch (20), session recovery (34), performance (10), UI polish (878), shared schema (229) and normal text/scaling checks pass. Full Windows regression and both-platform GitHub CI pass. Compact audit also passes with zero findings. Physical-session acceptance remains required. Use a short temporary directory for .NET Framework fixtures to avoid the Windows legacy path limit.
