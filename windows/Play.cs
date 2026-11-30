@@ -164,6 +164,9 @@ namespace EmulatorHub
         Process identityProcess;
         PlayNative.Placement originalPlacement;
         PlayNative.Rect originalBounds;
+        Size originalContent;
+        bool automaticAspect;
+        public bool KeepAspectRatio { get { return view.KeepAspectRatio ?? automaticAspect; } }
         bool attached, disposing, transitioning, embedding, anchored, altered;
         bool placementValid, windowHidden, clipValid;
         Size clipSize;
@@ -232,6 +235,8 @@ namespace EmulatorHub
             originalStyle = PlayNative.GetLong(window, PlayNative.Style);
             originalExStyle = PlayNative.GetLong(window, PlayNative.ExStyle);
             originalMenu = PlayNative.GetMenu(window); menuAltered=false;
+            PlayNative.Rect content;
+            originalContent = PlayNative.GetClientRect(window, out content) ? new Size(content.Right-content.Left, content.Bottom-content.Top) : Size.Empty;
             PlayNative.GetWindowRect(window,out originalBounds);
             originalPlacement = new PlayNative.Placement { Length = Marshal.SizeOf(typeof(PlayNative.Placement)) };
             if (!PlayNative.GetWindowPlacement(window, ref originalPlacement)) { window = IntPtr.Zero; return false; }
@@ -239,6 +244,7 @@ namespace EmulatorHub
             try {
                 identityProcess=Process.GetProcessById(pid);
                 if(identityProcess.Handle==IntPtr.Zero || identityProcess.StartTime.ToUniversalTime().Ticks!=started) throw new InvalidOperationException();
+                automaticAspect = identityProcess.ProcessName.StartsWith("desmume", StringComparison.OrdinalIgnoreCase);
             } catch(Exception) {
                 PlayNative.RemoveProp(window,ownership);window=IntPtr.Zero;
                 if(identityProcess!=null)identityProcess.Dispose();identityProcess=null;return false;
@@ -315,6 +321,8 @@ namespace EmulatorHub
             long style=(originalStyle & ~(PlayNative.Child|PlayNative.Caption|PlayNative.ThickFrame))|PlayNative.Popup;
             if(!PlayNative.PutLong(window,PlayNative.Style,style)||!PlayNative.PutLong(window,PlayNative.ExStyle,originalExStyle&~0x00040008L)||!PlayNative.PutLong(window,-8,owner.Handle.ToInt64())) throw new InvalidOperationException();
             if(PlayNative.GetWindow(window,4)!=owner.Handle || !PlayNative.AreDpiAwarenessContextsEqual(PlayNative.GetWindowDpiAwarenessContext(window),desiredDpi)) throw new InvalidOperationException();
+            // Recalculate native menu/border metrics before measuring the game viewport.
+            PlayNative.SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, 0x37);
             anchored=true;attached=true;placementValid=false;windowHidden=false;ResizeGame();return true;
         }
         void OwnerChanged(object sender,EventArgs e) { ResizeGame(); }
@@ -391,11 +399,31 @@ namespace EmulatorHub
             return true;
         }
         internal void RefreshPlacement() { ResizeGame(); }
+        internal static Rectangle FitViewport(Rectangle available, Size content, Padding crop, int chromeHeight, bool keepAspect)
+        {
+            if (!keepAspect || content.Width <= crop.Horizontal || content.Height <= crop.Vertical) return available;
+            int sourceWidth = content.Width - crop.Horizontal, sourceHeight = content.Height - crop.Vertical;
+            int usableHeight = Math.Max(1, available.Height - Math.Max(0, chromeHeight));
+            double scale = Math.Min((double)available.Width / sourceWidth, (double)usableHeight / sourceHeight);
+            int width = Math.Max(1, Math.Min(available.Width, (int)Math.Floor(sourceWidth * scale)));
+            int height = Math.Max(1, Math.Min(available.Height, (int)Math.Floor(sourceHeight * scale) + Math.Max(0, chromeHeight)));
+            return new Rectangle(available.Left + (available.Width-width)/2, available.Top + (available.Height-height)/2, width, height);
+        }
+        Rectangle Fitted(Rectangle viewport, Padding inset)
+        {
+            int chrome = 0; PlayNative.Rect outer, inner;
+            if (view.ShowControls && PlayNative.GetWindowRect(window, out outer) && PlayNative.GetClientRect(window, out inner))
+                chrome = Math.Max(0, outer.Bottom-outer.Top-(inner.Bottom-inner.Top));
+            return FitViewport(viewport, originalContent, inset, chrome, KeepAspectRatio);
+        }
         void ResizeGame()
         {
             if (IsAttached)
             {
                 Padding inset=Insets();
+                // DeSmuME otherwise quantizes/clamps WINDOWPOS before WM_SIZE, which can
+                // enlarge the renderer past the host and clip menu/status pixels.
+                uint placementFlags = automaticAspect ? 0x4474u : 0x4074u;
                 PlayNative.Rect client;
                 if(anchored)
                 {
@@ -407,7 +435,9 @@ namespace EmulatorHub
                         if(PlayNative.GetWindowRect(Handle,out client))
                         {
                             int width = Math.Max(1, client.Right-client.Left), height = Math.Max(1, client.Bottom-client.Top);
-                            var viewport = new Rectangle(client.Left, client.Top, width, height);
+                            var viewport = Fitted(new Rectangle(client.Left, client.Top, width, height), inset);
+                            width = viewport.Width; height = viewport.Height;
+                            client.Left = viewport.Left; client.Top = viewport.Top;
                             bool matches=true;
                             if(MaintainViewportBounds) {
                                 if(PlayNative.IsZoomed(window) || PlayNative.IsIconic(window)) { PlayNative.ShowWindowAsync(window,9);placementValid=false;return; }
@@ -423,7 +453,7 @@ namespace EmulatorHub
                             { PlayNative.DeleteObject(clip); PlayNative.ShowWindowAsync(window, 0); return; }
                             clipValid=true; clipSize=viewport.Size; clipInsets=inset;
                             }
-                            if (PlayNative.SetWindowPos(window,IntPtr.Zero,client.Left-inset.Left,client.Top-inset.Top,width+inset.Horizontal,height+inset.Vertical,0x4074)) {
+                            if (PlayNative.SetWindowPos(window,IntPtr.Zero,client.Left-inset.Left,client.Top-inset.Top,width+inset.Horizontal,height+inset.Vertical,placementFlags)) {
                                 lastViewport = viewport; placementValid = true; windowHidden = false; PlacementUpdates++;
                             }
                         }
@@ -431,9 +461,9 @@ namespace EmulatorHub
                     finally{if(previous!=IntPtr.Zero)PlayNative.SetThreadDpiAwarenessContext(previous);}
                 }
                 else if(PlayNative.GetClientRect(Handle,out client)) {
-                    var viewport = new Rectangle(0, 0, Math.Max(1,client.Right-client.Left), Math.Max(1,client.Bottom-client.Top));
+                    var viewport = Fitted(new Rectangle(0, 0, Math.Max(1,client.Right-client.Left), Math.Max(1,client.Bottom-client.Top)), inset);
                     if (placementValid && viewport == lastViewport) return;
-                    if (PlayNative.SetWindowPos(window, IntPtr.Zero, -inset.Left, -inset.Top, viewport.Width+inset.Horizontal, viewport.Height+inset.Vertical,0x4074)) {
+                    if (PlayNative.SetWindowPos(window, IntPtr.Zero, viewport.Left-inset.Left, viewport.Top-inset.Top, viewport.Width+inset.Horizontal, viewport.Height+inset.Vertical,placementFlags)) {
                         lastViewport = viewport; placementValid = true; PlacementUpdates++;
                     }
                 }
@@ -550,6 +580,7 @@ namespace EmulatorHub
         readonly Label status, empty;
         readonly Button fullscreenButton, externalButton, retryButton, shareButton, moreButton;
         readonly Button moveButton, fitButton;
+        readonly Button controlsButton;
         bool fullScreenActive;
         readonly Panel stage;
         readonly Timer timer;
@@ -571,6 +602,7 @@ namespace EmulatorHub
             fullscreenButton = ExperienceUi.Button("Full screen", delegate { if (fullscreen != null) fullscreen(); });
             moveButton = ExperienceUi.Button("Move window", delegate { MoveSelectedWindow(); });
             fitButton = ExperienceUi.Button("Fit to Play", delegate { FitSelectedWindow(); });
+            controlsButton = ExperienceUi.Button("Show emulator controls", ToggleEmulatorControls);
             externalButton = ExperienceUi.Button("Open in window", delegate { var selected=Selected();if(selected!=null&&selected.External)RetrySelected();else OpenSelectedInWindow(); });
             retryButton = ExperienceUi.Button("Show in Play", RetrySelected);
             shareButton = ExperienceUi.Button("Share session", ShareSelected);
@@ -605,7 +637,7 @@ namespace EmulatorHub
             stage.Controls.Add(empty);
             stage.SizeChanged += delegate { empty.MaximumSize = new Size(Math.Max(1, stage.ClientSize.Width), 0); };
             status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), ForeColor = FishBowlPalette.ThemeSubtle, BackColor = FishBowlPalette.ThemeSurface, Text = "Launch a game or emulator to show it here." };
-            var header = new ModernWorkspaceHeader("Play", choice, shareButton, new[] { fullscreenButton, moveButton, fitButton }, new[] { externalButton, retryButton, moreButton });
+            var header = new ModernWorkspaceHeader("Play", choice, shareButton, new[] { fullscreenButton, moveButton, fitButton, controlsButton }, new[] { externalButton, retryButton, moreButton });
             toolbar.Dispose();
             Controls.Add(stage); Controls.Add(status); Controls.Add(header);
             choice.SelectedIndexChanged += delegate { ShowSelected(); };
@@ -613,6 +645,21 @@ namespace EmulatorHub
             RefreshStatus();
         }
         Session Selected() { return choice.SelectedItem as Session; }
+        void ToggleEmulatorControls()
+        {
+            var selected = Selected(); if (selected == null || selected.External) return;
+            var value = new PlayViewSettings { ShowControls = !selected.View.ShowControls, KeepAspectRatio = selected.View.KeepAspectRatio,
+                Top = selected.View.Top, Bottom = selected.View.Bottom, Left = selected.View.Left, Right = selected.View.Right };
+            if (selected.ViewProfile != null)
+            {
+                var previous = selected.ViewProfile.PlayView;
+                try { selected.ViewProfile.PlayView = value; Store.Save(library); }
+                catch (Exception ex) { selected.ViewProfile.PlayView = previous; selected.Notice = "Emulator controls were not saved: " + ex.Message; RefreshStatus(); return; }
+            }
+            foreach (var session in sessions.Where(s => s == selected || selected.ViewProfile != null && s.ViewProfile == selected.ViewProfile))
+            { session.View = value; session.Host.ConfigureView(value); if (value.ShowControls) session.RestoreFrontends(); }
+            RefreshStatus();
+        }
         public bool MoveSelectedWindow()
         {
             var selected = Selected(); if (selected == null || selected.External || !selected.Host.IsAttached) return false;
@@ -693,6 +740,8 @@ namespace EmulatorHub
                 var fields=NextDialog.Fields(dialog.Body);
                 var controls=new CheckBox { Text="Show emulator controls in Play", Checked=selected.View.ShowControls, AutoSize=true };
                 NextDialog.Field(fields,"View",controls);
+                var aspect=new CheckBox { Text="Keep emulator screen proportions", Checked=selected.Host.KeepAspectRatio, AutoSize=true };
+                NextDialog.Field(fields,"Screen fit",aspect);
                 var top=NextDialog.Number(Math.Max(0,Math.Min(400,selected.View.Top)),0,400);
                 var bottom=NextDialog.Number(Math.Max(0,Math.Min(400,selected.View.Bottom)),0,400);
                 var left=NextDialog.Number(Math.Max(0,Math.Min(400,selected.View.Left)),0,400);
@@ -701,13 +750,13 @@ namespace EmulatorHub
                 NextDialog.Field(fields,"Hide left edge (pixels)",left); NextDialog.Field(fields,"Hide right edge (pixels)",right);
                 NextDialog.Field(fields,"",ExperienceUi.Label("Standard window borders and menus are hidden in Play. Set edge sizes for controls drawn by the emulator. Start at zero, then adjust until only the game is visible. Open in window restores the original emulator view. " + (selected.ViewProfile==null ? "These adjustments apply to this session." : "These adjustments are saved for this emulator."),130),150);
                 dialog.Action("Apply",delegate {
-                    var value=new PlayViewSettings { ShowControls=controls.Checked, Top=(int)top.Value, Bottom=(int)bottom.Value, Left=(int)left.Value, Right=(int)right.Value };
+                    var value=new PlayViewSettings { ShowControls=controls.Checked, KeepAspectRatio=aspect.Checked, Top=(int)top.Value, Bottom=(int)bottom.Value, Left=(int)left.Value, Right=(int)right.Value };
                     selected.View=value;
                     if(selected.ViewProfile!=null) { selected.ViewProfile.PlayView=value; Store.Save(library); }
                     foreach(var session in sessions.Where(s=>s==selected || selected.ViewProfile!=null && s.ViewProfile==selected.ViewProfile)) { session.View=value;session.Host.ConfigureView(value);if(value.ShowControls)session.RestoreFrontends(); }
                     dialog.Close();
                 });
-                dialog.Action("Reset",delegate { controls.Checked=false;top.Value=bottom.Value=left.Value=right.Value=0; });
+                dialog.Action("Reset",delegate { controls.Checked=false;aspect.Checked=true;top.Value=bottom.Value=left.Value=right.Value=0; });
                 dialog.Action("Cancel",dialog.Close);dialog.ShowDialog(FindForm());
             }
         }
@@ -855,6 +904,8 @@ namespace EmulatorHub
             retryButton.Enabled = selected != null && (selected.External || !selected.Host.IsAttached);
             shareButton.Enabled = selected != null;
             moreButton.Enabled = selected != null;
+            controlsButton.Enabled = selected != null && !selected.External;
+            controlsButton.Text = selected != null && selected.View.ShowControls ? "Hide emulator controls" : "Show emulator controls";
             bool embedded = selected != null && !selected.External && selected.Host.IsAttached;
             if (selected != null) selected.Frame.Visible = !selected.External;
             moveButton.Enabled = embedded && (!selected.Frame.Movable || selected.Frame.FullscreenFit);

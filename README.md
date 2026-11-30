@@ -6,10 +6,10 @@ FishBowl is a hub for your emulators and games. It keeps your installed emulator
 
 | Platform | Version | Status |
 | --- | --- | --- |
-| Windows | 1.32.0 | Windows app ZIP with installer |
-| Linux | 1.32.0 | Linux AppImage; testing on more Linux desktops is welcome |
+| Windows | 1.34.0 | Windows app ZIP with installer |
+| Linux | 1.34.0 | Linux AppImage; testing on more Linux desktops is welcome |
 
-**What's new in 1.32.0:** Windows adds Settings → Readiness for compatibility/path/save recovery review and private report export, a bounded remote-play service check, shared Aquarium quiet hours for informational notices, and protection against simultaneous profile editors. Play windows remain movable; embedded Web remains removed. Linux behavior is unchanged, with matching release metadata.
+**What's new in 1.34.0:** Windows adds an optional [corner launcher](docs/CORNER-LAUNCHER.md) using app artwork or custom PNG/GIF characters, including a transparent Dragon Quest slime download. Play exposes emulator controls and improves DeSmuME 0.9.13 fullscreen fitting. Existing readiness, session performance, saves and library features remain. Linux keeps its existing interface and matching release metadata; the optional screen-fit record is preserved across platforms.
 
 Included features:
 - **Windows:** gallery workspaces for Home, Emulators, Library, Play and Settings. Play keeps compatible games inside FishBowl and asks before closing running games. Documentation and other web links open in your system default browser. See [External links and game view](docs/BROWSER.md) and [Play validation](docs/PLAY-VALIDATION.md).

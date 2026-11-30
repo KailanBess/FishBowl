@@ -325,7 +325,9 @@ namespace EmulatorHub
             secondaryActions = secondary.ToArray();
             heading = ModernUi.Heading(title);
             heading.Dock = DockStyle.None;
-            actions = new ReferenceToolbar { Name = "FishBowlToolbar", Padding = Padding.Empty, AutoSize = false, WrapContents = true };
+            actions = new ReferenceToolbar { Name = "FishBowlToolbar", Padding = Padding.Empty, AutoSize = false,
+                WrapContents = true, Tag = "FishBowl wrapped toolbar" };
+            actions.Layout += delegate { if (!arranging) PerformLayout(); };
             backend = new Panel { Visible = false };
             menu = new ContextMenuStrip { Renderer = new FishBowlMenuRenderer() };
             NavigationController.Register(menu);
