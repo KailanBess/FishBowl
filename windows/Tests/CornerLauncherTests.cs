@@ -58,7 +58,7 @@ class CornerLauncherTests
                     if (stage == 0)
                     {
                         stage = 1;
-                        buttons.Single(b => b.Text == "Get Dragon Quest Monsters slime GIF").PerformClick();
+                        buttons.Single(b => b.Text == "Get Dragon Quest slime GIF").PerformClick();
                         Check(!apply.Enabled && !buttons.Single(b => b.Text == "Use app icon").Enabled,
                             "pending download prevents saving the previous choice or replacing its selection: " + mode);
                         if (mode == "cancel") { dialog.Close(); return; }

@@ -4,7 +4,7 @@ Open **Settings → Corner launcher** to enable a small desktop icon. It is off 
 
 Choose the app icon or import a local PNG/GIF character. FishBowl copies the selected image into its own profile so moving the original does not break the launcher. Turn off **Animate character GIFs** for a still image. Images are limited to 4 MB, 1024 × 1024 pixels, 300 frames and 32 million total frame pixels. If a saved character is unavailable, the app icon is used.
 
-**Get Dragon Quest Monsters slime GIF** downloads the selected animation only when clicked. Source: [SJBrigham on Tenor](https://tenor.com/view/slime-dragon-quest-dragon-warrior-monsters-gif-26545769). The image is not bundled with the program. Custom images and launcher preferences remain local, outside the game library schema. Unsupported or unreadable launcher preferences are preserved and editing is disabled. A failed download retains the current appearance.
+**Get Dragon Quest slime GIF** downloads a transparent 48 × 48 idle animation only when clicked. Source: [Dragon Quest Wiki / Square Enix](https://dragonquest.fandom.com/wiki/File:DQERDTRI_HD2D_-_Slime_idle.gif). The original GIF format is requested explicitly because the image host may otherwise send WebP. The image is not bundled with the program. Custom images and launcher preferences remain local, outside the game library schema. Unsupported or unreadable launcher preferences are preserved and editing is disabled. A failed download retains the current appearance.
 
 Apply and competing character choices wait until the download finishes. Closing the picker cancels the request without saving a new character; stalled transfers also stop after 30 seconds.
 

@@ -14,8 +14,8 @@ namespace AquariumDesktop
     // C# 5 so the Windows FishBowl build and independent .NET Framework apps can share it.
     internal sealed class CornerLauncher : IDisposable
     {
-        internal const string SlimeSource = "https://tenor.com/view/slime-dragon-quest-dragon-warrior-monsters-gif-26545769";
-        private const string SlimeGif = "https://media1.tenor.com/m/ToALkBtMux8AAAAd/slime-dragon-quest.gif";
+        internal const string SlimeSource = "https://dragonquest.fandom.com/wiki/File:DQERDTRI_HD2D_-_Slime_idle.gif";
+        private const string SlimeGif = "https://static.wikia.nocookie.net/dragonquest/images/1/1b/DQERDTRI_HD2D_-_Slime_idle.gif/revision/latest?cb=20251114002556&format=original";
         private readonly Form owner;
         private readonly Action open;
         private readonly string path;
@@ -113,11 +113,11 @@ namespace AquariumDesktop
                                 catch (Exception ex) { status.Text = "Character was not selected: " + ex.Message; }
                     };
                     panel.Controls.Add(custom);
-                    var slime = new Button { Text = "Get Dragon Quest Monsters slime GIF", AutoSize = true };
+                    var slime = new Button { Text = "Get Dragon Quest slime GIF", AutoSize = true };
                     slime.Click += async delegate
                     {
                         slime.Enabled = custom.Enabled = appIcon.Enabled = apply.Enabled = false;
-                        status.Text = "Downloading the selected slime GIF from Tenor…";
+                        status.Text = "Downloading the transparent slime sprite from Dragon Quest Wiki…";
                         try
                         {
                             byte[] bytes;
@@ -127,7 +127,7 @@ namespace AquariumDesktop
                                 bytes = await downloadCharacter(timeout.Token);
                             }
                             if (dialog.IsDisposed || disposed) return;
-                            selected = Import(bytes); status.Text = "Appearance: Dragon Quest Monsters slime · Tenor / SJBrigham";
+                            selected = Import(bytes); status.Text = "Appearance: Dragon Quest slime · Dragon Quest Wiki / Square Enix";
                         }
                         catch (OperationCanceledException) { if (!dialog.IsDisposed) status.Text = "Slime download canceled. The current appearance is unchanged."; }
                         catch (Exception ex) { if (!dialog.IsDisposed) status.Text = "Slime download failed; the current appearance is unchanged. " + ex.Message; }
@@ -152,7 +152,9 @@ namespace AquariumDesktop
 
         private static byte[] DownloadSlime(CancellationToken token)
         {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var request = (HttpWebRequest)WebRequest.Create(SlimeGif);
+            request.Accept = "image/gif";
             request.AllowAutoRedirect = false; request.Timeout = 15000; request.ReadWriteTimeout = 15000;
             try
             {
