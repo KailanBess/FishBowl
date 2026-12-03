@@ -2,7 +2,7 @@
 
 Current development state for both maintainers. Update this file with every change; older implementation notes are in [Development history](docs/DEVELOPMENT-HISTORY.md).
 
-_Last updated: 2026-11-30, 1.34.0 release preparation._
+_Last updated: 2026-12-03, owner-code licensing documentation._
 
 ## Current state
 
@@ -49,6 +49,7 @@ Source, scripts, tests, artwork and documentation belong in Git. Generated execu
 Merged/closed branches should be deleted after checking their pull request and ancestry. Preserve active `fishbowl-browser-auto-fit` work; merged parity branch refs have been removed on GitHub. The owner can enable **Settings → General → Pull Requests → Automatically delete head branches** to prevent future clutter.
 
 ## Log
+- **2026-12-03 (both platforms, licensing documentation):** add the standard MIT license for KailanBess-owned source and document its scope in LICENSING.md and README. Other contributors' work, LiveKit and other dependencies, runtimes, fonts and assets retain their existing rights and terms. No Linux or Windows implementation, shared schema, package version or published asset changes. Validate the documentation diff and preserved notices; existing CI must pass before merge. A complete third-party inventory and permission for other contributors' work are not established by this owner-only grant.
 - **2026-11-30 (1.34.0 release preparation):** synchronize Windows assembly/installer/current-version text, Linux package metadata, packaging defaults and README for the authorized release. Retain the tested corner launcher, transparent slime download, cancellation/GIF lifetime fixes and DeSmuME controls/fitting. Linux UI is unchanged. Publication remains gated on the versioned source checks and release packaging workflow; this entry does not claim completion of Shoal or the wider ecosystem overhaul.
 - **2026-11-30 (slime artwork):** use the transparent 48 × 48, six-frame Dragon Quest Wiki idle sprite for the explicit slime download. Request the original GIF format instead of the CDN's default WebP response, and enable TLS 1.2 for this legacy .NET Framework request using the existing Windows networking convention. Keep the wiki source/owner attribution visible. Existing imported characters are not replaced automatically. The asset remains outside the repository/program bundle.
 - **2026-11-30 (Windows preview follow-up):** prevent saving the previous character while the slime download is pending; disable competing character controls until completion. Closing the picker cancels the request, and a 30-second deadline bounds stalled transfers. Failed/canceled downloads keep the selected appearance unchanged. Keep each decoded character's stream alive until its image is replaced/disposed so GDI+ can decode later GIF frames. Add generated two-frame GIF coverage, deterministic dialog fixtures for pending/success/failure/cancel behavior, and refuse fractional/string/boolean schema versions without overwriting them. Existing PR #70 remains the review boundary; no production release is implied.

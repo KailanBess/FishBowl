@@ -264,3 +264,7 @@ Aquarium Recovery can encrypt a backup of the library and window-layout records.
 Windows takes a process-lifetime `profile.lock` lease in its data directory. Another editor or supporting recovery operation must finish before the same profile opens. Windows releases the lease after a crash; do not delete a live lock to bypass it.
 
 Release packaging optionally signs the Windows app and installer using genuine publisher credentials from GitHub secrets `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PASSWORD`, plus `WINDOWS_TIMESTAMP_URL` with the certificate provider's HTTPS RFC 3161 endpoint. The signer verifies publisher trust and a timestamp before packaging. Missing configuration leaves the package explicitly unsigned; partial configuration or failed verification stops packaging. `BUILD-INFO.json` records the actual state. Checksums are not independent publisher authentication, and signing is not a security audit. No credentials are committed.
+
+## License
+
+KailanBess-owned source code is available under the [MIT License](LICENSE). See [licensing scope](LICENSING.md) for ownership limits and third-party components, dependencies and assets that retain their own terms.
